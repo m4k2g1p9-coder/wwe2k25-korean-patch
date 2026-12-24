@@ -1,21 +1,38 @@
-﻿function Find-GameDir([string]$given) {
-  $cands = @()
-  if ($given) { $cands += $given }
+﻿function Test-GameDir([string]$d) {
+  if (-not $d) { return $false }
   try {
-    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath -replace '/', '\'
-    $cands += (Join-Path $steam 'steamapps\common\WWE 2K25')
-    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
-    if (Test-Path $vdf) {
-      foreach ($m in [regex]::Matches((Get-Content $vdf -Raw), '"path"\s+"([^"]+)"')) {
-        $cands += (Join-Path ($m.Groups[1].Value -replace '\\\\', '\') 'steamapps\common\WWE 2K25')
-      }
-    }
-  } catch { }
-  $cands += 'F:\Steam\steamapps\common\WWE 2K25', 'C:\Program Files (x86)\Steam\steamapps\common\WWE 2K25'
-  foreach ($c in $cands) {
-    if ($c -and (Test-Path (Join-Path $c 'WWE2K25_x64.exe')) -and (Test-Path (Join-Path $c 'bakedfile62.cak'))) { return (Resolve-Path $c).Path }
+    foreach ($n in 'WWE2K25_x64.exe', 'bakedfile62.cak') { if (-not [IO.File]::Exists([IO.Path]::Combine($d, $n))) { return $false } }
+    return $true
+  } catch { return $false }
+}
+
+# 폴더를 직접 지정하면 그 폴더만 본다. 지정하지 않으면 Steam 라이브러리에서 찾는다.
+function Find-GameDir([string]$given) {
+  if ($given) {
+    $g = $given.Trim().Trim('"').Trim()
+    if (Test-GameDir $g) { return (Get-Item -LiteralPath $g).FullName.TrimEnd('\') }
+    throw "지정한 폴더에서 WWE 2K25 게임 파일(WWE2K25_x64.exe, bakedfile62.cak)을 찾지 못했습니다: $g"
   }
-  throw 'WWE 2K25 설치 폴더를 찾지 못했습니다. -GameDir "게임 폴더" 로 지정하세요.'
+  $roots = @()
+  foreach ($k in 'HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam') {
+    try { $p = Get-ItemProperty $k -ErrorAction Stop; foreach ($n in 'SteamPath', 'InstallPath') { if ($p.$n) { $roots += ($p.$n -replace '/', '\') } } } catch { }
+  }
+  foreach ($v in ${env:ProgramFiles(x86)}, $env:ProgramFiles) { if ($v) { $roots += [IO.Path]::Combine($v, 'Steam') } }
+  foreach ($d in [IO.DriveInfo]::GetDrives()) {
+    try { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { $roots += ($d.Name + 'Steam'), ($d.Name + 'SteamLibrary') } } catch { }
+  }
+  foreach ($r in ($roots | Select-Object -Unique)) {
+    $libs = @($r)
+    $vdf = [IO.Path]::Combine($r, 'steamapps\libraryfolders.vdf')
+    if ([IO.File]::Exists($vdf)) {
+      foreach ($m in [regex]::Matches([IO.File]::ReadAllText($vdf), '"path"\s+"([^"]+)"')) { $libs += ($m.Groups[1].Value -replace '\\\\', '\') }
+    }
+    foreach ($l in $libs) {
+      $c = [IO.Path]::Combine($l, 'steamapps\common\WWE 2K25')
+      if (Test-GameDir $c) { return (Get-Item -LiteralPath $c).FullName }
+    }
+  }
+  throw 'WWE 2K25 설치 폴더를 찾지 못했습니다. 설치.bat을 실행해 [찾아보기]로 게임 폴더를 고르세요.'
 }
 
 function Find-Python {

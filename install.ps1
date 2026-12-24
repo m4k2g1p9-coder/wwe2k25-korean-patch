@@ -18,7 +18,7 @@ Write-Host '설치 전 게임 파일 확인 중... (몇 분 걸릴 수 있습니
 & $py -I (Join-Path $root 'tools\kopatch_check.py') $GameDir $manifest
 $state = $LASTEXITCODE
 if ($state -eq 2) { Write-Host '이 버전의 한글패치가 이미 설치되어 있습니다.'; exit 0 }
-$old = @(Get-ChildItem $bk -Filter '*.kobak' -ErrorAction SilentlyContinue)
+$old = @(Get-ChildItem -LiteralPath $bk -Filter '*.kobak' -ErrorAction SilentlyContinue)
 if ($old) {
   # an earlier version of the patch is installed: put the original files back first
   Write-Host '이전 버전 한글패치를 먼저 제거합니다...'
@@ -26,7 +26,7 @@ if ($old) {
     $cakeFile = Join-Path $GameDir ($f.Name -replace '\.kobak$', '')
     & $py -I (Join-Path $root 'tools\cakepatch.py') restore --cake $cakeFile --backup $f.FullName | Out-Null
     if ($LASTEXITCODE) { throw "이전 패치 제거 실패: $cakeFile (Steam에서 게임 파일 무결성 확인 후 다시 설치하세요)" }
-    Remove-Item $f.FullName -Force
+    Remove-Item -LiteralPath $f.FullName -Force
   }
   & $py -I (Join-Path $root 'tools\kopatch_check.py') $GameDir $manifest
   $state = $LASTEXITCODE
@@ -34,19 +34,19 @@ if ($old) {
 if ($state -ne 0) { throw '게임 파일이 예상한 버전과 다릅니다. Steam에서 [게임 파일 무결성 확인] 후 다시 시도하세요.' }
 
 $need = 1100MB
-$drive = (Get-Item $GameDir).PSDrive
+$drive = (Get-Item -LiteralPath $GameDir).PSDrive
 if ($drive.Free -lt $need) { throw ('디스크 여유 공간이 부족합니다 (필요: 약 1.1GB, 현재: {0:N0}MB)' -f ($drive.Free / 1MB)) }
 
 # build the patch files from this PC's game files
 $work = Join-Path $GameDir '_KoreanPatch_build'
-if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 New-Item -ItemType Directory $work | Out-Null
 Write-Host '게임 파일로 한글 문자열표와 글꼴을 만드는 중... (몇 분 걸릴 수 있습니다)'
 & $py -I (Join-Path $root 'tools\kobuild.py') $GameDir $root $work
-if ($LASTEXITCODE) { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue; throw '패치 파일 생성 실패' }
+if ($LASTEXITCODE) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue; throw '패치 파일 생성 실패' }
 
-if (-not (Test-Path $bk)) { New-Item -ItemType Directory $bk | Out-Null }
-$rows = Import-Csv (Join-Path $work 'manifest.tsv') -Delimiter "`t"
+if (-not (Test-Path -LiteralPath $bk)) { New-Item -ItemType Directory $bk | Out-Null }
+$rows = Import-Csv -LiteralPath (Join-Path $work 'manifest.tsv') -Delimiter "`t"
 $done = @()
 try {
   foreach ($cake in '03', '01', '62') {
@@ -67,17 +67,17 @@ try {
   Write-Host '이미 패치한 파일을 원래대로 되돌립니다...'
   foreach ($cake in $done) {
     & $py -I (Join-Path $root 'tools\cakepatch.py') restore --cake (Join-Path $GameDir "bakedfile$cake.cak") --backup (Join-Path $bk "bakedfile$cake.cak.kobak") | Out-Null
-    Remove-Item (Join-Path $bk "bakedfile$cake.cak.kobak") -Force
+    Remove-Item -LiteralPath (Join-Path $bk "bakedfile$cake.cak.kobak") -Force
   }
   $partial = Join-Path $bk "bakedfile$cake.cak.kobak"
-  if (Test-Path $partial) {
+  if (Test-Path -LiteralPath $partial) {
     & $py -I (Join-Path $root 'tools\cakepatch.py') restore --cake (Join-Path $GameDir "bakedfile$cake.cak") --backup $partial | Out-Null
-    Remove-Item $partial -Force
+    Remove-Item -LiteralPath $partial -Force
   }
-  Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
   throw
 }
-Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host '설치 결과 확인 중...'
 & $py -I (Join-Path $root 'tools\kopatch_check.py') $GameDir $manifest
 if ($LASTEXITCODE -ne 2) { throw '설치 후 확인에 실패했습니다. 복원.bat을 실행하세요.' }

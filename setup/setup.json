@@ -1,0 +1,42 @@
+{
+    "title":  "WWE 2K25 한글패치",
+    "note":  "게임 폴더(WWE2K25_x64.exe 가 든 폴더)를 확인하고 [설치]를 누르세요. Python 3.8 이상이 필요합니다.",
+    "games":  [
+                  {
+                      "name":  "WWE 2K25",
+                      "detect":  [
+                                     "WWE2K25_x64.exe",
+                                     "bakedfile62.cak"
+                                 ],
+                      "steamDirs":  [
+                                        "WWE 2K25"
+                                    ],
+                      "process":  [
+                                      "WWE2K25_x64"
+                                  ],
+                      "actions":  [
+                                      {
+                                          "id":  "install",
+                                          "label":  "설치",
+                                          "run":  "install.ps1",
+                                          "args":  [
+                                                       "-GameDir",
+                                                       "{dir}"
+                                                   ],
+                                          "done":  "설치를 마쳤습니다. 원본은 게임 폴더의 _KoreanPatch_backup 에 보관했습니다."
+                                      },
+                                      {
+                                          "id":  "restore",
+                                          "label":  "원상복구",
+                                          "run":  "restore.ps1",
+                                          "args":  [
+                                                       "-GameDir",
+                                                       "{dir}"
+                                                   ],
+                                          "confirm":  "한글패치를 지우고 원본으로 되돌릴까요?",
+                                          "done":  "원상복구 작업을 마쳤습니다. 아래 기록을 확인하세요."
+                                      }
+                                  ]
+                  }
+              ]
+}
